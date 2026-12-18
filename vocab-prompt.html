@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生詞簡報製作提示詞生成器</title>
+<meta name="description" content="輸入生詞、學習者程度與簡報需求，產生可貼到 AI 簡報工具的華語生詞教學簡報提示詞。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f6f5; --surface:#ffffff; --ink:#1d2a44; --muted:#55627a;
+  --line:#c9d3d1; --seal:#b3342a; --seal-ink:#ffffff; --jade:#2f6f63; --focus:#1d5fd1; --ok:#2f6f63;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141b24; --surface:#1b2431; --ink:#e7ecf3; --muted:#9aa8bb;
+    --line:#2f3b4d; --seal:#e0685c; --seal-ink:#1a1010; --jade:#6fc2b1; --focus:#7fb0ff; --ok:#6fc2b1;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141b24; --surface:#1b2431; --ink:#e7ecf3; --muted:#9aa8bb;
+  --line:#2f3b4d; --seal:#e0685c; --seal-ink:#1a1010; --jade:#6fc2b1; --focus:#7fb0ff; --ok:#6fc2b1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;font-size:16px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.wrap{max-width:74rem;margin:0 auto;padding:0 1.5rem}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:1rem 0;gap:1rem}
+.bar a,.theme{font:inherit;font-size:.875rem;color:var(--muted);background:none;border:1px solid var(--line);
+  border-radius:999px;padding:.3rem .9rem;cursor:pointer;text-decoration:none}
+.bar a:hover,.theme:hover{color:var(--ink)}
+.bar a[hidden]{display:none}
+h1{font-family:"Noto Serif TC",serif;font-size:clamp(1.75rem,4vw,2.5rem);margin:.5rem 0 .25rem;
+  border-left:6px solid var(--seal);padding-left:1rem;line-height:1.3}
+.sub{color:var(--muted);margin:0 0 2rem;padding-left:1.4rem;max-width:42rem}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:2.5rem;align-items:start;padding-bottom:3rem}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:1.25rem 0 .5rem}
+legend{font-family:"Noto Serif TC",serif;font-weight:700;font-size:1.0625rem;padding:0 .75rem 0 0;color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.field{margin-bottom:1rem}
+label.l{display:block;font-weight:500;font-size:.9375rem;margin-bottom:.25rem}
+.hint{font-size:.8125rem;color:var(--muted);margin:.25rem 0 0}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--surface);
+  border:1px solid var(--line);border-radius:6px;padding:.55rem .7rem;min-height:44px}
+textarea{resize:vertical;min-height:9rem}
+.checks{display:flex;flex-wrap:wrap;gap:.5rem}
+.checks label{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);background:var(--surface);
+  border-radius:999px;padding:.35rem .85rem;cursor:pointer;font-size:.9375rem;min-height:40px}
+.checks input{accent-color:var(--seal);width:1rem;height:1rem}
+.checks label:has(input:checked){border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
+
+.out{position:sticky;top:1rem}
+.out-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-bottom:.5rem}
+.out-head h2{font-family:"Noto Serif TC",serif;font-size:1.25rem;margin:0}
+.meta{font-size:.875rem;color:var(--muted)}
+#result{min-height:26rem;max-height:62vh;font-family:"Noto Sans TC",monospace;font-size:.9375rem;line-height:1.65;white-space:pre-wrap}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.75rem}
+button.btn{font:inherit;font-weight:500;border-radius:6px;padding:.55rem 1.2rem;cursor:pointer;min-height:44px;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.btn.primary{background:var(--seal);border-color:var(--seal);color:var(--seal-ink)}
+button.btn:hover{filter:brightness(1.07)}
+.msg{min-height:1.5rem;font-size:.9375rem;margin:.5rem 0 0;color:var(--ok)}
+.msg.err{color:var(--seal)}
+.steps{margin:1.5rem 0 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:.9375rem}
+.steps ol{margin:.25rem 0 0;padding-left:1.25rem}
+
+@media (max-width:56rem){
+  .layout{grid-template-columns:1fr}
+  .out{position:static}
+  #result{max-height:none}
+}
+@media (max-width:34rem){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <a id="homeLink" href="#" hidden>回到備課系統首頁</a>
+    <button class="theme" id="themeBtn" type="button" aria-label="切換淺色或深色模式">切換深色模式</button>
+  </div>
+
+  <h1>生詞簡報製作提示詞生成器</h1>
+  <p class="sub">填入生詞與教學對象，右側會即時產生提示詞。複製後貼到 AI 簡報工具，就能得到一份可上課的生詞簡報。</p>
+
+  <div class="layout">
+    <form id="form" onsubmit="return false" aria-label="簡報需求">
+      <fieldset>
+        <legend>生詞內容</legend>
+        <div class="field">
+          <label class="l" for="topic">課文或主題</label>
+          <input type="text" id="topic" placeholder="例如：餐廳點餐">
+        </div>
+        <div class="field">
+          <label class="l" for="vocab">生詞清單</label>
+          <textarea id="vocab" placeholder="一行一個生詞，或用逗號、頓號分隔。&#10;可附拼音、詞性或英文，例如：&#10;菜單 càidān n. menu&#10;點菜 diǎn cài v.o. to order food"></textarea>
+          <p class="hint">若你已附上拼音或詞性，提示詞會要求 AI 沿用，不自行更改。</p>
+        </div>
+        <button type="button" class="btn" id="sampleBtn">填入範例</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>學習者</legend>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="level">華語程度</label>
+            <select id="level">
+              <option value="入門級（A1）">入門級（A1）</option>
+              <option value="基礎級（A2）" selected>基礎級（A2）</option>
+              <option value="進階級（B1）">進階級（B1）</option>
+              <option value="高階級（B2）">高階級（B2）</option>
+              <option value="流利級（C1）">流利級（C1）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="l" for="audience">對象</label>
+            <select id="audience">
+              <option>成人</option>
+              <option selected>大學生</option>
+              <option>青少年</option>
+              <option>兒童</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="medium">媒介語</label>
+            <select id="medium">
+              <option value="只用中文，不附其他語言">只用中文</option>
+              <option value="中文加英文翻譯" selected>中文加英文</option>
+              <option value="中文加日文翻譯">中文加日文</option>
+              <option value="中文加越南文翻譯">中文加越南文</option>
+              <option value="中文加印尼文翻譯">中文加印尼文</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="l" for="phon">注音標示</label>
+            <select id="phon">
+              <option value="漢語拼音（含聲調符號）" selected>漢語拼音</option>
+              <option value="注音符號">注音符號</option>
+              <option value="漢語拼音與注音符號">拼音加注音</option>
+              <option value="不標注音或拼音">不標示</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>每個生詞要呈現什麼</legend>
+        <div class="checks" id="contents" role="group" aria-label="生詞頁內容"></div>
+        <div class="row" style="margin-top:1rem">
+          <div class="field">
+            <label class="l" for="perSlide">每頁生詞數</label>
+            <select id="perSlide">
+              <option value="1" selected>1 個（逐詞講解）</option>
+              <option value="2">2 個</option>
+              <option value="3">3 個</option>
+              <option value="4">4 個（快速預習）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="l" for="examples">每詞例句數</label>
+            <select id="examples">
+              <option value="1">1 句</option>
+              <option value="2" selected>2 句</option>
+              <option value="3">3 句</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>課堂練習</legend>
+        <div class="checks" id="drills" role="group" aria-label="課堂練習頁"></div>
+        <p class="hint">選中的練習會各做成一頁，放在生詞教學之後。</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>簡報設定</legend>
+        <div class="row">
+          <div class="field">
+            <label class="l" for="minutes">生詞教學時間（分鐘）</label>
+            <input type="number" id="minutes" min="5" max="120" value="20">
+          </div>
+          <div class="field">
+            <label class="l" for="tool">要貼上的工具</label>
+            <select id="tool">
+              <option value="generic" selected>通用（任何 AI）</option>
+              <option value="gamma">Gamma</option>
+              <option value="canva">Canva</option>
+              <option value="ppt">PowerPoint Copilot</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="l" for="style">視覺風格</label>
+          <select id="style">
+            <option value="簡潔明亮，大字、留白多，適合投影" selected>簡潔明亮，適合投影</option>
+            <option value="活潑親切，多用插圖與色塊">活潑親切，多插圖</option>
+            <option value="專業穩重，適合成人與商務華語">專業穩重</option>
+            <option value="可愛童趣，適合兒童，用明亮色彩與卡通插圖">可愛童趣，適合兒童</option>
+          </select>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="out" aria-label="產生結果">
+      <div class="out-head">
+        <h2>提示詞</h2>
+        <span class="meta" id="meta" aria-live="polite"></span>
+      </div>
+      <textarea id="result" readonly aria-label="產生的提示詞"></textarea>
+      <div class="actions">
+        <button type="button" class="btn primary" id="copyBtn">複製提示詞</button>
+        <button type="button" class="btn" id="dlBtn">下載 .txt</button>
+      </div>
+      <p class="msg" id="msg" role="status"></p>
+      <div class="steps">
+        <strong>使用方式</strong>
+        <ol>
+          <li>填好左邊的欄位，確認右邊的提示詞。</li>
+          <li>按「複製提示詞」，貼到所選的 AI 簡報工具。</li>
+          <li>檢查生成的簡報，特別留意例句是否符合學習者程度。</li>
+        </ol>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* 若這個工具與首頁放在不同的 repo，請在這裡填首頁網址；留空則不顯示返回連結 */
+const HOME_URL = "";
+
+const CONTENTS = [
+  ["pos",   "詞性", true],
+  ["gloss", "媒介語翻譯", true],
+  ["def",   "中文簡易解釋", false],
+  ["ex",    "例句", true],
+  ["colloc","常見搭配詞", true],
+  ["syn",   "近義詞／反義詞", false],
+  ["tone",  "聲調與發音提示", false],
+  ["img",   "圖片或情境建議", true],
+  ["culture","文化或使用提醒", false]
+];
+const DRILLS = [
+  ["look",  "看圖說詞", true],
+  ["match", "配對連連看", true],
+  ["fill",  "選詞填空", true],
+  ["order", "句子重組", false],
+  ["role",  "情境對話", false],
+  ["guess", "猜詞遊戲", false]
+];
+const LABEL = {
+  pos:"詞性", gloss:"媒介語翻譯", def:"中文簡易解釋（用較低等級的詞彙解釋）", ex:"例句",
+  colloc:"常見搭配詞（1–3 個）", syn:"近義詞或反義詞（若有）", tone:"聲調與發音提示",
+  img:"圖片或情境建議（說明畫面要放什麼）", culture:"文化背景或使用上的提醒（若有）"
+};
+const DRILL_TXT = {
+  look:"看圖說詞：每題一張情境圖建議，學習者說出對應生詞。",
+  match:"配對連連看：生詞與圖片或解釋配對。",
+  fill:"選詞填空：5 個句子，從本課生詞中選詞填入。",
+  order:"句子重組：給出打散的詞語，學習者排成通順句子。",
+  role:"情境對話：給出情境與角色卡，要求使用 3 個以上本課生詞。",
+  guess:"猜詞遊戲：一人描述、一人猜，提供描述用的句型提示。"
+};
+const SAMPLE = "菜單 càidān n. menu\n點菜 diǎn cài v.o. to order food\n服務生 fúwùshēng n. waiter\n推薦 tuījiàn v. to recommend\n帳單 zhàngdān n. bill\n結帳 jiézhàng v.o. to pay the bill";
+
+const $ = id => document.getElementById(id);
+
+function mkChecks(boxId, list, prefix){
+  $(boxId).innerHTML = list.map(([k,t,on]) =>
+    `<label><input type="checkbox" data-k="${k}" ${on?"checked":""}> ${t}</label>`).join("");
+}
+mkChecks("contents", CONTENTS);
+mkChecks("drills", DRILLS);
+
+const chosen = boxId => [...$(boxId).querySelectorAll("input:checked")].map(i => i.dataset.k);
+
+function parseVocab(){
+  return $("vocab").value
+    .split(/\n|[,，、;；]/)
+    .map(s => s.trim()).filter(Boolean);
+}
+
+function toolFormat(tool){
+  switch(tool){
+    case "gamma":
+      return "請以 Markdown 輸出，每一頁用單獨一行的 --- 分隔，每頁第一行為「# 頁面標題」，後面接要放在投影片上的文字。圖片建議寫成「（圖片：…）」。講者備註寫成「（備註：…）」。";
+    case "canva":
+      return "請逐頁輸出：「第 N 頁｜標題」，接著列出投影片文字（每頁不超過 4 行），再列「視覺建議」與「講者備註」。文字要短，方便直接放進 Canva 版面。";
+    case "ppt":
+      return "請逐頁輸出：「投影片 N：標題」，接著列出 3–5 個要點，再寫「講者備註」。圖片需求請寫成可以直接搜尋或生成圖片的描述。";
+    default:
+      return "請逐頁輸出：「第 N 頁｜標題」，每頁依序列出「投影片文字」「圖片建議」「講者備註」。";
+  }
+}
+
+function build(){
+  const vocab = parseVocab();
+  const topic = $("topic").value.trim();
+  const per = +$("perSlide").value;
+  const exN = +$("examples").value;
+  const cts = chosen("contents");
+  const drills = chosen("drills");
+  const minutes = +$("minutes").value || 20;
+  const level = $("level").value;
+  const medium = $("medium").value;
+  const phon = $("phon").value;
+
+  if(!vocab.length) return {text:"", pages:0, n:0};
+
+  const vocabPages = Math.ceil(vocab.length / per);
+  const pages = 1 + 1 + vocabPages + 1 + drills.length + 1; // 封面、目標、生詞、複習、練習、總結
+
+  const perWord = cts.map(k => k==="ex" ? `例句（${exN} 句，句子要自然、真實）` : LABEL[k]);
+  const perWordLines = ["生詞本身（大字）"];
+  if(phon !== "不標注音或拼音") perWordLines.push(`${phon}標示`);
+  perWordLines.push(...perWord);
+
+  const vocabList = vocab.map((w,i) => `${i+1}. ${w}`).join("\n");
+  const secPerWord = Math.max(10, Math.round(minutes * 60 / vocab.length * 0.6));
+
+  const parts = [];
+  parts.push(`# 角色
+你是一位經驗豐富的華語教師，也擅長設計教學簡報。請為${$("audience").value}華語學習者設計生詞教學簡報。`);
+
+  parts.push(`# 任務
+請依下列生詞製作一份可直接上課的簡報${topic ? `，課文或主題為「${topic}」` : ""}。生詞教學預計 ${minutes} 分鐘，全部簡報共 ${pages} 頁。`);
+
+  parts.push(`# 學習者資料
+- 華語程度：${level}
+- 對象：${$("audience").value}
+- 媒介語：${medium}
+- 注音標示：${phon}`);
+
+  parts.push(`# 生詞清單（共 ${vocab.length} 個）
+${vocabList}
+
+若清單中已附拼音、詞性或翻譯，請原樣沿用，不要自行更改。若未附，請自行補上正確資訊。`);
+
+  parts.push(`# 簡報結構
+1. 封面：課程主題與本課重點。
+2. 學習目標：用「我可以……」句型寫 2–3 條，要和生詞的實際用途相關。
+3. 生詞教學頁：共 ${vocabPages} 頁，每頁 ${per} 個生詞，依清單順序。
+4. 生詞複習頁：把全部生詞以簡潔方式放在一頁，方便快速回顧。${drills.length ? `
+5. 課堂練習頁：共 ${drills.length} 頁，內容見下方。
+6. 總結頁：回顧學習目標，並提出一個學習者可以在課後使用生詞的小任務。` : `
+5. 總結頁：回顧學習目標，並提出一個學習者可以在課後使用生詞的小任務。`}`);
+
+  parts.push(`# 每個生詞要呈現的內容
+${perWordLines.map(s => "- " + s).join("\n")}`);
+
+  if(drills.length){
+    parts.push(`# 課堂練習頁
+${drills.map(k => "- " + DRILL_TXT[k]).join("\n")}
+練習只能使用本課生詞，以及${level}及以下等級的詞彙。`);
+  }
+
+  parts.push(`# 語言與內容要求
+- 使用繁體中文與臺灣華語用字、用詞。
+- 例句與解釋所用的詞彙，不得超過${level}的範圍；若必須使用較難的詞，請在旁邊加上簡單說明。
+- 例句要貼近${$("audience").value}的生活情境，並讓不同生詞出現在不同情境中，避免每句都一樣。
+- 句子要短，每句以一個完整意思為主。
+- 每個生詞的講者備註請寫 1–2 句教學提示，例如容易混淆的地方、可以問學習者的問題。建議每個生詞講解約 ${secPerWord} 秒。`);
+
+  parts.push(`# 設計要求
+- 視覺風格：${$("style").value}。
+- 每頁文字要少，字級大，投影後教室後排也能讀清楚。
+- 生詞要最醒目，其次是拼音，再其次是例句。
+- 圖片建議要具體，說明畫面中有誰、在做什麼、在哪裡，方便直接搜尋或生成。`);
+
+  parts.push(`# 輸出格式
+${toolFormat($("tool").value)}
+請直接輸出簡報內容，不要加開場白或結尾說明。`);
+
+  return {text: parts.join("\n\n"), pages, n: vocab.length};
+}
+
+function refresh(){
+  const r = build();
+  if(!r.n){
+    $("result").value = "";
+    $("result").placeholder = "請先在左邊輸入至少一個生詞，提示詞會顯示在這裡。";
+    $("meta").textContent = "";
+    return;
+  }
+  $("result").value = r.text;
+  $("meta").textContent = `${r.n} 個生詞・預估 ${r.pages} 頁・${r.text.length} 字`;
+}
+
+document.getElementById("form").addEventListener("input", refresh);
+document.getElementById("form").addEventListener("change", refresh);
+
+function say(t, err){
+  const m = $("msg"); m.textContent = t; m.className = "msg" + (err ? " err" : "");
+  clearTimeout(say.t); say.t = setTimeout(() => m.textContent = "", 3500);
+}
+
+$("sampleBtn").addEventListener("click", () => {
+  $("topic").value = "餐廳點餐";
+  $("vocab").value = SAMPLE;
+  refresh();
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  const t = $("result").value;
+  if(!t){ say("還沒有內容可以複製，請先輸入生詞。", true); return; }
+  try{
+    await navigator.clipboard.writeText(t);
+    say("已複製，可以貼到 AI 簡報工具了。");
+  }catch(e){
+    $("result").select();
+    document.execCommand("copy");
+    say("已複製，可以貼到 AI 簡報工具了。");
+  }
+});
+
+$("dlBtn").addEventListener("click", () => {
+  const t = $("result").value;
+  if(!t){ say("還沒有內容可以下載，請先輸入生詞。", true); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t], {type:"text/plain;charset=utf-8"}));
+  a.download = "生詞簡報提示詞.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* 返回首頁 */
+if(HOME_URL){ const h = $("homeLink"); h.href = HOME_URL; h.hidden = false; }
+
+/* 主題切換 */
+const btn = $("themeBtn");
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+const cur = () => document.documentElement.dataset.theme || (mq.matches ? "dark" : "light");
+const lab = () => btn.textContent = cur() === "dark" ? "切換淺色模式" : "切換深色模式";
+btn.addEventListener("click", () => { document.documentElement.dataset.theme = cur()==="dark" ? "light" : "dark"; lab(); });
+lab();
+refresh();
+</script>
+</body>
+</html>
